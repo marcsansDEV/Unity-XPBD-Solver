@@ -3,8 +3,8 @@ using UnityEngine;
 public class OrganismMovement : MonoBehaviour
 {
     [Header("Movement")]
-    [SerializeField] private float moveSpeed = 5f;
-    [SerializeField] private float acceleration = 15f;
+    [SerializeField] private float m_MoveSpeed = 5f;
+    [SerializeField] private float m_Acceleration = 15f;
 
     private Transform m_ParentTransform;
 
@@ -19,6 +19,10 @@ public class OrganismMovement : MonoBehaviour
     private void Update()
     {
         ReadInput();
+    }
+
+    private void FixedUpdate()
+    {
         Move();
     }
 
@@ -34,15 +38,15 @@ public class OrganismMovement : MonoBehaviour
     {
         var l_CameraInput = WorldSpaceToCameraSpaceInput(m_MovementInput);
 
-        var l_TargetVelocity = l_CameraInput * moveSpeed;
+        var l_TargetVelocity = l_CameraInput * m_MoveSpeed;
 
         m_CurrentVelocity = Vector3.MoveTowards(
             m_CurrentVelocity,
             l_TargetVelocity,
-            acceleration * Time.deltaTime
+            m_Acceleration * Time.fixedDeltaTime
         );
 
-        m_ParentTransform.position += m_CurrentVelocity * Time.deltaTime;
+        m_ParentTransform.position += m_CurrentVelocity * Time.fixedDeltaTime;
     }
 
     private Vector3 WorldSpaceToCameraSpaceInput(Vector3 input)
