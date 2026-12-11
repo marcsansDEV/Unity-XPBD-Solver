@@ -31,6 +31,13 @@ public class Particle : MonoBehaviour
         m_Position = transform.position; // We initiate it with its visual representation, for now.
     }
 
+    public void Initialize(float mass, bool isStatic, Vector3 gravity)
+    {
+        m_Mass = mass;
+        m_Static = isStatic;
+        m_Gravity = gravity;
+    }
+
     private void Update()
     {
         if (m_Time == -1f)

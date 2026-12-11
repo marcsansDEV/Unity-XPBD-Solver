@@ -4,16 +4,16 @@ using UnityEngine;
 [Serializable]
 public class DistanceConstraint
 {
-    private Particle m_ParticleA;
-    private Particle m_ParticleB;
-    private float m_RestDistance;
-    private float m_Compliance = 0f;
+    [SerializeField] public Particle ParticleA;
+    [SerializeField] public Particle ParticleB;
+    [SerializeField] private float m_RestDistance;
+    [SerializeField] private float m_Compliance = 0f;
     private float m_LagrangeMultiplier;
 
     public DistanceConstraint(Particle particleA, Particle particleB, float compliance = 0f)
     {
-        m_ParticleA = particleA;
-        m_ParticleB = particleB;
+        ParticleA = particleA;
+        ParticleB = particleB;
         m_RestDistance = GetParticleDistance();
         m_Compliance = compliance;
 
@@ -21,8 +21,8 @@ public class DistanceConstraint
 
     public DistanceConstraint(Particle particleA, Particle particleB, float restDistance, float compliance = 0f)
     {
-        m_ParticleA = particleA;
-        m_ParticleB = particleB;
+        ParticleA = particleA;
+        ParticleB = particleB;
         m_RestDistance = restDistance;
         m_Compliance = compliance;
     }
@@ -34,15 +34,18 @@ public class DistanceConstraint
 
     private float GetParticleDistance() 
     {
-        return (m_ParticleA.Position - m_ParticleB.Position).magnitude;
+        return (ParticleA.Position - ParticleB.Position).magnitude;
     }
 
-    public void Solve(int iterations, float deltaTime)
+    public void BeginStep()
     {
         m_LagrangeMultiplier = 0f;
-        
-        float l_WA = m_ParticleA.InverseMass;
-        float l_WB = m_ParticleB.InverseMass;
+    }
+
+    public void Solve(float deltaTime)
+    {
+        float l_WA = ParticleA.InverseMass;
+        float l_WB = ParticleB.InverseMass;
         
         if (l_WA == 0 && l_WB == 0)
         {
@@ -50,37 +53,32 @@ public class DistanceConstraint
             return;
         
         }
-        
-        for (int i = 1; i <= iterations; i++)
+
+        Vector3 l_PosA = ParticleA.Position;
+        Vector3 l_PosB = ParticleB.Position;
+
+        float l_Constraint = CalculateConstraint();
+
+
+        if (l_Constraint < 0.01f && l_Constraint > -0.01f) // TODO: Create a configurable variable for this
         {
-            Vector3 l_PosA = m_ParticleA.Position;
-            Vector3 l_PosB = m_ParticleB.Position;
-
-            float l_Constraint = CalculateConstraint();
-
-            if (l_Constraint < 0.01f && l_Constraint > -0.01f)
-            {
-                break;
-            }
-
-            Debug.Log("iterating");
-            Vector3 l_Normal = (l_PosA == l_PosB) ? new Vector3(1, 0, 0) : (l_PosB - l_PosA).normalized;
-
-            Vector3 l_GradA = -l_Normal;
-            Vector3 l_GradB = l_Normal;
-
-            float l_DeltaLagrange = GetXPBDLagrange(l_Constraint, l_WA, l_WB, deltaTime);
-
-            Vector3 l_DeltaPosA = l_WA * l_GradA * l_DeltaLagrange;
-            Vector3 l_DeltaPosB = l_WB * l_GradB * l_DeltaLagrange;
-
-            Debug.Log(l_DeltaPosB + l_PosB);
-
-            m_ParticleA.SetPosition(l_PosA + l_DeltaPosA);
-            m_ParticleB.SetPosition(l_PosB + l_DeltaPosB);
-
-            m_LagrangeMultiplier += l_DeltaLagrange;
+            return;
         }
+
+        Vector3 l_Normal = (l_PosA == l_PosB) ? new Vector3(1, 0, 0) : (l_PosB - l_PosA).normalized; // TODO: Change default normal from vector (1,0,0) to a phisically calculated vector 
+
+        Vector3 l_GradA = -l_Normal;
+        Vector3 l_GradB = l_Normal;
+
+        float l_DeltaLagrange = GetXPBDLagrange(l_Constraint, l_WA, l_WB, deltaTime);
+
+        Vector3 l_DeltaPosA = l_WA * l_GradA * l_DeltaLagrange;
+        Vector3 l_DeltaPosB = l_WB * l_GradB * l_DeltaLagrange;
+
+        ParticleA.SetPosition(l_PosA + l_DeltaPosA);
+        ParticleB.SetPosition(l_PosB + l_DeltaPosB);
+
+        m_LagrangeMultiplier += l_DeltaLagrange;
     }
 
 

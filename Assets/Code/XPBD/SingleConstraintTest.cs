@@ -1,6 +1,7 @@
+using UnityEditor.UI;
 using UnityEngine;
 
-public class ConstraintTest : MonoBehaviour
+public class SingleConstraintTest : MonoBehaviour
 {
 
     [SerializeField] private Particle m_ParticleA;
@@ -12,6 +13,10 @@ public class ConstraintTest : MonoBehaviour
 
     private void Awake()
     {
+        if (m_ParticleA == null || m_ParticleB == null)
+        {
+            Destroy(this);
+        }
         m_DistanceConstraint = new DistanceConstraint(m_ParticleA, m_ParticleB, m_Distance, m_Compliance);
     }
 
@@ -25,7 +30,10 @@ public class ConstraintTest : MonoBehaviour
         m_ParticleA.UpdateGravity();
         m_ParticleB.UpdateGravity();
 
-        m_DistanceConstraint.Solve(m_Iterations, Time.fixedDeltaTime);
+        for (int i = 0; i < m_Iterations; i++)
+        {
+            m_DistanceConstraint.Solve(Time.fixedDeltaTime);
+        }
 
         m_ParticleA.UpdateVelocity(Time.fixedDeltaTime);
         m_ParticleB.UpdateVelocity(Time.fixedDeltaTime);
