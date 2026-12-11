@@ -1,4 +1,5 @@
-using System.Runtime.InteropServices;
+using System.Reflection.Metadata;
+using UnityEditor;
 using UnityEngine;
 
 public class Particle : MonoBehaviour
@@ -7,23 +8,25 @@ public class Particle : MonoBehaviour
     private float m_DebugTime = 1f;
     private float m_Time;
 
-    [SerializeField] 
+    private Vector3 m_InitialPosition;
     private Vector3 m_Position;
     public Vector3 Position => m_Position;
+
 
     [SerializeField]
     private Vector3 m_Velocity = new Vector3(0, 0, 0);
 
-    [SerializeField]
+    [SerializeField] [Min(0.01f)]
     private float m_Mass = 1f;
+    
     [SerializeField]
     private bool m_Static = false;
-    public float InverseMass => m_Static? 0f : 1f / m_Mass;
+    public float InverseMass => m_Static || m_Mass == 0f? 0f : 1f / m_Mass;
 
     [SerializeField]
     private Vector3 m_Gravity = new Vector3(0, -9.81f, 0); 
 
-    void Start()
+    void Awake()
     {
         m_Position = transform.position; // We initiate it with its visual representation, for now.
     }
@@ -45,16 +48,34 @@ public class Particle : MonoBehaviour
             m_Time += Time.deltaTime;
         }
     }
-    void FixedUpdate()
-    {
-        m_Velocity = m_Velocity + m_Gravity * Time.fixedDeltaTime;
-        m_Position = m_Position + m_Velocity * Time.fixedDeltaTime;
-        transform.position = m_Position;
-    }
-
     public void SetPosition(Vector3 pos)
     {
         m_Position = pos;
+    }
 
+    public void UpdateVelocity(float deltaTime)
+    {
+        m_Velocity = (m_Position - m_InitialPosition) / deltaTime;
+    }
+
+    public void UpdateGravity()
+    {
+        m_InitialPosition = m_Position;
+        
+        if (InverseMass == 0) return;
+        
+        m_Velocity = m_Velocity + m_Gravity * Time.fixedDeltaTime;
+        m_Position = m_InitialPosition + m_Velocity * Time.fixedDeltaTime;
+    }
+
+    public void UpdateVisual()
+    {
+        transform.position = m_Position;
+    }
+
+
+    private void OnDrawGizmos()
+    {
+        Handles.Label(transform.position, gameObject.name);
     }
 }
