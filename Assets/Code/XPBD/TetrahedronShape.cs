@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.AppUI.Core;
 using UnityEditor;
 using UnityEngine;
 
@@ -10,9 +11,10 @@ public class TetrahedronShape : MonoBehaviour
     [SerializeField] private float m_RestDistance = 2f;
     [Header("Particles Configuration")]
     [SerializeField] private float m_Mass = 1f;
-    [SerializeField] private bool m_Static = false;
     [SerializeField] private Vector3 m_Gravity = new();
+    
     private ConstraintsHandler m_Handler;
+    private List<ParticleVisual> m_PVisuals;
 
     private void Awake()
     {
@@ -33,16 +35,22 @@ public class TetrahedronShape : MonoBehaviour
         l_Vertext[3] = new (m_Size / 2f, (Mathf.Sqrt(3f)/6f) * m_Size, Mathf.Sqrt(2f/3f) * m_Size);
 
         Particle[] l_Particles = new Particle[4];
-
+        m_PVisuals = new();
+        
         for (int i = 0; i < 4; i++)
         {
+            Particle l_Particle = new Particle(l_Origin + l_Vertext[i], m_Mass, m_Gravity);
+            l_Particles[i] = l_Particle;
+
             var l_GO = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            l_GO.transform.position = l_Origin + l_Vertext[i];
+            Destroy(l_GO.GetComponent<Collider>());
+            
+            ParticleVisual l_PVisual = l_GO.AddComponent<ParticleVisual>(); 
+            l_PVisual.Initialize(l_Particle);
+            l_PVisual.UpdateVisual();
+            m_PVisuals.Add(l_PVisual);
+
             l_GO.name = "Particle " + i.ToString();
-
-            l_Particles[i] = l_GO.AddComponent<Particle>();
-
-            l_Particles[i].Initialize(m_Mass, m_Static, m_Gravity);
         }
 
         l_Constraints.Add(new(l_Particles[0], l_Particles[1], m_RestDistance, m_Compliance));
@@ -58,5 +66,10 @@ public class TetrahedronShape : MonoBehaviour
     private void FixedUpdate()
     {
         m_Handler.UpdateConstraints(m_Iterations, Time.fixedDeltaTime);
+        
+        foreach (ParticleVisual pVisual in m_PVisuals)
+        {
+            pVisual.UpdateVisual();
+        }
     }
 }

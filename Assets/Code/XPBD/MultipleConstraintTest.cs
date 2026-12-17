@@ -5,7 +5,6 @@ using UnityEngine;
 public class MultipleConstraintTest : MonoBehaviour
 {
     [SerializeField] private List<DistanceConstraint> m_Constraints = new();
-    private List<Particle> m_Particles = new();
     [SerializeField] private int m_Iterations;
 
     private ConstraintsHandler m_Handler;

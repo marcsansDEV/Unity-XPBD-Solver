@@ -1,88 +1,59 @@
-using System.Reflection.Metadata;
-using UnityEditor;
 using UnityEngine;
 
-public class Particle : MonoBehaviour
+public class Particle
 {
-    [SerializeField]
-    private float m_DebugTime = 1f;
-    private float m_Time;
-
-    private Vector3 m_InitialPosition;
     private Vector3 m_Position;
-    public Vector3 Position => m_Position;
-
-
-    [SerializeField]
-    private Vector3 m_Velocity = new Vector3(0, 0, 0);
-
-    [SerializeField] [Min(0.01f)]
-    private float m_Mass = 1f;
+    private Vector3 m_PreviousPosition;
+    private Vector3 m_Velocity;
+    private float m_Mass;
+    private float m_InverseMass;
+    private Vector3 m_Gravity;
+    private bool m_IsStatic;
     
-    [SerializeField]
-    private bool m_Static = false;
-    public float InverseMass => m_Static || m_Mass == 0f? 0f : 1f / m_Mass;
-
-    [SerializeField]
-    private Vector3 m_Gravity = new Vector3(0, -9.81f, 0); 
-
-    void Awake()
+    public Vector3 Position => m_Position;
+    public Vector3 Velocity => m_Velocity;
+    public float InverseMass => m_InverseMass;
+    public bool IsStatic => m_IsStatic;
+    
+    
+    public Particle(Vector3 position, float mass, Vector3 gravity)
     {
-        m_Position = transform.position; // We initiate it with its visual representation, for now.
-    }
-
-    public void Initialize(float mass, bool isStatic, Vector3 gravity)
-    {
-        m_Mass = mass;
-        m_Static = isStatic;
+        m_Position = position;
         m_Gravity = gravity;
-    }
+        m_Mass = Mathf.Max(0,mass);
 
-    private void Update()
-    {
-        if (m_Time == -1f)
+        if (m_Mass > 0f)
         {
-            return;
-        }
-
-        if (m_Time >= m_DebugTime)
-        {
-            Debug.Log("Position = " + m_Position);
-            m_Time = -1f;
+            m_InverseMass = 1f / mass;
+            m_IsStatic = false;
         }
         else
         {
-            m_Time += Time.deltaTime;
+            m_InverseMass = 0f;
+            m_IsStatic = true;
         }
-    }
-    public void SetPosition(Vector3 pos)
-    {
-        m_Position = pos;
+
     }
 
-    public void UpdateVelocity(float deltaTime)
+    public void Integrate(float dt)
     {
-        m_Velocity = (m_Position - m_InitialPosition) / deltaTime;
+        m_PreviousPosition = m_Position;
+
+        if (m_IsStatic) return;
+
+        m_Velocity = m_Velocity + m_Gravity * dt;
+        m_Position = m_PreviousPosition + m_Velocity * dt;
     }
 
-    public void UpdateGravity()
+    public void UpdateVelocity(float dt)
     {
-        m_InitialPosition = m_Position;
-        
-        if (InverseMass == 0) return;
-        
-        m_Velocity = m_Velocity + m_Gravity * Time.fixedDeltaTime;
-        m_Position = m_InitialPosition + m_Velocity * Time.fixedDeltaTime;
+        if (m_IsStatic) return;
+
+        m_Velocity = (m_Position - m_PreviousPosition) / dt;
     }
 
-    public void UpdateVisual()
+    public void SetPosition(Vector3 position)
     {
-        transform.position = m_Position;
-    }
-
-
-    private void OnDrawGizmos()
-    {
-        Handles.Label(transform.position, gameObject.name);
+        m_Position = position;
     }
 }

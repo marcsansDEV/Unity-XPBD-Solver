@@ -4,25 +4,19 @@ using UnityEngine;
 [Serializable]
 public class DistanceConstraint
 {
-    [SerializeField] public Particle ParticleA;
-    [SerializeField] public Particle ParticleB;
-    [SerializeField] private float m_RestDistance;
-    [SerializeField] private float m_Compliance = 0f;
+    private Particle m_ParticleA;
+    private Particle m_ParticleB;
+    private float m_RestDistance;
+    private float m_Compliance = 0f;
     private float m_LagrangeMultiplier;
-
-    public DistanceConstraint(Particle particleA, Particle particleB, float compliance = 0f)
+ 
+    public Particle ParticleA => m_ParticleA;
+    public Particle ParticleB => m_ParticleB;
+    
+    public DistanceConstraint(Particle particleA, Particle particleB, float restDistance, float compliance)
     {
-        ParticleA = particleA;
-        ParticleB = particleB;
-        m_RestDistance = GetParticleDistance();
-        m_Compliance = compliance;
-
-    }
-
-    public DistanceConstraint(Particle particleA, Particle particleB, float restDistance, float compliance = 0f)
-    {
-        ParticleA = particleA;
-        ParticleB = particleB;
+        m_ParticleA = particleA;
+        m_ParticleB = particleB;
         m_RestDistance = restDistance;
         m_Compliance = compliance;
     }

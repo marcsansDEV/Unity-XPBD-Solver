@@ -36,7 +36,7 @@ public class ConstraintsHandler
         }
     }
 
-    public void UpdateConstraints(int iterations, float timeStep)
+    public void UpdateConstraints(int iterations, float dt)
     {
         if (Constraints.Count <= 0 || Particles.Count <= 0)
         {
@@ -47,7 +47,7 @@ public class ConstraintsHandler
         {
             if (p != null)
             {
-                p.UpdateGravity();
+                p.Integrate(dt);
             }
         }
 
@@ -60,16 +60,15 @@ public class ConstraintsHandler
         {
             for (int j = 0; j < Constraints.Count; j++)
             {
-                Constraints[j].Solve(timeStep);
+                Constraints[j].Solve(dt);
             }
         }
 
         foreach (var p in Particles)
         {
-            if (p != null)
+            if (p != null && !p.IsStatic)
             {
-                p.UpdateVelocity(timeStep);
-                p.UpdateVisual();
+                p.UpdateVelocity(dt);
             }
         }
 
