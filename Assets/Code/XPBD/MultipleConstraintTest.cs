@@ -4,7 +4,7 @@ using UnityEngine;
 
 public class MultipleConstraintTest : MonoBehaviour
 {
-    [SerializeField] private List<DistanceConstraint> m_Constraints = new();
+    [SerializeField] private List<IConstraint> m_Constraints = new();
     [SerializeField] private int m_Iterations;
 
     private ConstraintsHandler m_Handler;
@@ -12,7 +12,7 @@ public class MultipleConstraintTest : MonoBehaviour
 
     private void Awake()
     {
-        m_Handler = new(m_Constraints);
+        m_Handler = new(new List<Particle>(), m_Constraints);
     }
 
     private void FixedUpdate()

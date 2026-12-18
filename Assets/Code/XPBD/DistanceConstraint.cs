@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 [Serializable]
-public class DistanceConstraint
+public class DistanceConstraint: IConstraint
 {
     private Particle m_ParticleA;
     private Particle m_ParticleB;
@@ -15,6 +15,11 @@ public class DistanceConstraint
     
     public DistanceConstraint(Particle particleA, Particle particleB, float restDistance, float compliance)
     {
+        if (particleA == null || particleB == null)
+            throw new ArgumentNullException("Particles cannot be null.");
+        if (compliance < 0f)
+            throw new ArgumentOutOfRangeException(nameof(compliance), "Compliance cannot be negative.");
+
         m_ParticleA = particleA;
         m_ParticleB = particleB;
         m_RestDistance = restDistance;
@@ -36,16 +41,14 @@ public class DistanceConstraint
         m_LagrangeMultiplier = 0f;
     }
 
-    public void Solve(float deltaTime)
+    public void Solve(float dt)
     {
         float l_WA = ParticleA.InverseMass;
         float l_WB = ParticleB.InverseMass;
         
         if (l_WA == 0 && l_WB == 0)
         {
-            Debug.LogError("Tried to solve a constraint on two static particles.");
             return;
-        
         }
 
         Vector3 l_PosA = ParticleA.Position;
@@ -64,7 +67,7 @@ public class DistanceConstraint
         Vector3 l_GradA = -l_Normal;
         Vector3 l_GradB = l_Normal;
 
-        float l_DeltaLagrange = GetXPBDLagrange(l_Constraint, l_WA, l_WB, deltaTime);
+        float l_DeltaLagrange = CalculateDeltaLagrange(l_Constraint, l_WA, l_WB, dt);
 
         Vector3 l_DeltaPosA = l_WA * l_GradA * l_DeltaLagrange;
         Vector3 l_DeltaPosB = l_WB * l_GradB * l_DeltaLagrange;
@@ -76,10 +79,19 @@ public class DistanceConstraint
     }
 
 
-    private float GetXPBDLagrange(float constraint, float wA, float wB, float deltaTime)
+    private float CalculateDeltaLagrange(float constraint, float wA, float wB, float dt)
     {
-        var l_AdaptedCompliance = m_Compliance / (deltaTime * deltaTime);
-        return (-constraint - (l_AdaptedCompliance * m_LagrangeMultiplier))
-               / (wA + wB + l_AdaptedCompliance);
+        float l_AdaptedCompliance = m_Compliance / (dt * dt);
+
+        float l_Denominator = wA + wB + l_AdaptedCompliance;
+
+        if (l_Denominator == 0f)
+            return 0f;
+
+        float l_DeltaLagrange = 
+            (-constraint - l_AdaptedCompliance * m_LagrangeMultiplier) /
+               l_Denominator;
+
+        return l_DeltaLagrange;
     }
 }

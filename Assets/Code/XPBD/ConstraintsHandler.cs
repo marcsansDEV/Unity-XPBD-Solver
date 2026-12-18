@@ -1,39 +1,17 @@
 using System.Collections.Generic;
+using UnityEditor.Rendering;
 using UnityEngine;
 
 public class ConstraintsHandler
 {
-    public List<DistanceConstraint> Constraints = new();
+    public List<IConstraint> Constraints = new();
     public List<Particle> Particles = new();
 
 
-    public ConstraintsHandler(List<DistanceConstraint> constraintsList)
+    public ConstraintsHandler(List<Particle> particles, List<IConstraint> constraints)
     {
-        Constraints = constraintsList;
-        
-        if (Constraints != null && Constraints.Count > 0)
-        {
-            foreach (var c in Constraints)
-            {
-                if (c.ParticleA != null)
-                {
-                    AddParticle(c.ParticleA);
-                }
-
-                if (c.ParticleB != null)
-                {
-                    AddParticle(c.ParticleB);
-                }
-            }
-        }
-    }
-
-    private void AddParticle(Particle particle)
-    {
-        if (!Particles.Contains(particle))
-        {
-            Particles.Add(particle);
-        }
+        Constraints = constraints;
+        Particles = particles;
     }
 
     public void UpdateConstraints(int iterations, float dt)
@@ -66,7 +44,7 @@ public class ConstraintsHandler
 
         foreach (var p in Particles)
         {
-            if (p != null && !p.IsStatic)
+            if (p != null)
             {
                 p.UpdateVelocity(dt);
             }
@@ -74,7 +52,11 @@ public class ConstraintsHandler
 
         foreach (var c in Constraints)
         {
-            Debug.DrawLine(c.ParticleA.Position, c.ParticleB.Position);
+            if (c is DistanceConstraint)
+            {
+                var d = c as DistanceConstraint;
+                Debug.DrawLine(d.ParticleA.Position, d.ParticleB.Position);
+            }
         }
     }
 }
