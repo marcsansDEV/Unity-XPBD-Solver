@@ -15,24 +15,11 @@ public class Particle
     public float InverseMass => m_InverseMass;
     public bool IsStatic => m_IsStatic;
     
-    
     public Particle(Vector3 position, float mass, Vector3 gravity)
     {
         m_Position = position;
         m_Gravity = gravity;
-        m_Mass = Mathf.Max(0,mass);
-
-        if (m_Mass > 0f)
-        {
-            m_InverseMass = 1f / mass;
-            m_IsStatic = false;
-        }
-        else
-        {
-            m_InverseMass = 0f;
-            m_IsStatic = true;
-        }
-
+        SetMass(mass);
     }
 
     public void Integrate(float dt)
@@ -55,5 +42,21 @@ public class Particle
     public void SetPosition(Vector3 position)
     {
         m_Position = position;
+    }
+
+    public void SetMass(float mass)
+    {
+        m_Mass = Mathf.Max(0, mass);
+
+        if (m_Mass > 0f)
+        {
+            m_InverseMass = 1f / mass;
+            m_IsStatic = false;
+        }
+        else
+        {
+            m_InverseMass = 0f;
+            m_IsStatic = true;
+        }
     }
 }
