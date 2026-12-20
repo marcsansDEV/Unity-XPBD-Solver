@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 [Serializable]
-public class DistanceConstraint: IConstraint
+public class DistanceConstraint : IConstraint
 {
     private Particle m_ParticleA;
     private Particle m_ParticleB;
@@ -94,4 +94,6 @@ public class DistanceConstraint: IConstraint
 
         return l_DeltaLagrange;
     }
+
+    public void SolveVelocity() {}
 }

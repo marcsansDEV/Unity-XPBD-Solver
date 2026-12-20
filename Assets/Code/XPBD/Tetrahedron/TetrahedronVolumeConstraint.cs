@@ -102,6 +102,8 @@ public class TetrahedronVolumeConstraint : IConstraint
         m_LagrangeMultiplier += l_DeltaLagrange;
     }
 
+    public void SolveVelocity() {}
+
     private float CalculateDeltaLagrange(float constraint, float weightedGradientSum, float dt)
     {
         float l_AdaptedCompliance = m_Compliance / (dt * dt);

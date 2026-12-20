@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public class Particle
@@ -11,6 +12,7 @@ public class Particle
     private bool m_IsStatic;
     
     public Vector3 Position => m_Position;
+    public Vector3 PreviousPosition=> m_PreviousPosition;
     public Vector3 Velocity => m_Velocity;
     public float InverseMass => m_InverseMass;
     public bool IsStatic => m_IsStatic;
@@ -58,5 +60,10 @@ public class Particle
             m_InverseMass = 0f;
             m_IsStatic = true;
         }
+    }
+
+    public void SetVelocity(Vector3 velocity)
+    {
+        m_Velocity = velocity;
     }
 }

@@ -6,17 +6,22 @@ using UnityEngine;
 
 public class Rope : MonoBehaviour
 {
+    [Header("Rope")]
     [SerializeField] private float m_Lenght = 5f;
     [SerializeField] private int m_Segments = 5;
+    [SerializeField] private bool m_FixedToOrigin = true;
+    
+    [Header("Collision")]
+    [SerializeField] private float m_CollisionRadius = 0.01f;
+    [SerializeField] private LayerMask m_CollisionLayerMask;
+
+    [Header("Simulation")]
     [SerializeField] private float m_Compliance = 0f;
     [SerializeField] private int m_Iterations = 10;
     [SerializeField] private Vector3 m_Gravity = new(0f, -9.81f, 0);
-    [SerializeField] private bool m_FixedToOrigin = true;    
-
 
     private ConstraintsHandler m_Handler;
     private LineRenderer m_LineRenderer;
-
 
     private void Awake()
     {
@@ -38,12 +43,18 @@ public class Rope : MonoBehaviour
             Debug.Log(l_Position);
             Particle l_Particle = new Particle(transform.position + l_Position, 1f, m_Gravity);
             l_Particles.Add(l_Particle);
-            
+
             if (i > 0)
             {
-                DistanceConstraint l_Constraint = new DistanceConstraint(l_Particles[i - 1], l_Particles[i], m_Lenght / m_Segments, m_Compliance);
-                l_Constraints.Add(l_Constraint);
+                DistanceConstraint l_DistanceConstraint = new DistanceConstraint(l_Particles[i - 1], l_Particles[i], m_Lenght / m_Segments, m_Compliance);
+                l_Constraints.Add(l_DistanceConstraint);
             }
+        }
+
+        foreach (Particle particle in l_Particles)
+        {
+            CollisionConstraint l_CollisionConstraint = new CollisionConstraint(particle, m_CollisionRadius, m_CollisionLayerMask);
+            l_Constraints.Add(l_CollisionConstraint);
         }
 
         if (m_FixedToOrigin)
