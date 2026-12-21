@@ -56,12 +56,6 @@ public class DistanceConstraint : IConstraint
 
         float l_Constraint = CalculateConstraint();
 
-
-        if (l_Constraint < 0.01f && l_Constraint > -0.01f) // TODO: Create a configurable variable for this
-        {
-            return;
-        }
-
         Vector3 l_Normal = (l_PosA == l_PosB) ? new Vector3(1, 0, 0) : (l_PosB - l_PosA).normalized; // TODO: Change default normal from vector (1,0,0) to a phisically calculated vector 
 
         Vector3 l_GradA = -l_Normal;
