@@ -1,16 +1,15 @@
-using NUnit.Framework;
-using System;
 using System.Collections.Generic;
-using UnityEditor.Search.Providers;
 using UnityEngine;
 
-public class Rope : MonoBehaviour
+public class RopeSimulator : MonoBehaviour
 {
-    [Header("Rope")]
-    [SerializeField] private float m_Lenght = 5f;
+
+    [Header("Configuration")]
+    [SerializeField] private float m_Length = 5f;
     [SerializeField] private int m_Segments = 5;
-    [SerializeField] private bool m_FixedToOrigin = true;
-    
+    [SerializeField] private bool m_FixedToStart = true;
+    [SerializeField] private bool m_FixedToEnd = true;
+
     [Header("Collision")]
     [SerializeField] private float m_CollisionRadius = 0.01f;
     [SerializeField] private LayerMask m_CollisionLayerMask;
@@ -20,25 +19,29 @@ public class Rope : MonoBehaviour
     [SerializeField] private int m_Iterations = 10;
     [SerializeField] private Vector3 m_Gravity = new(0f, -9.81f, 0);
 
+    [Header("References")]
+    [SerializeField] private Transform m_StartPoint;
+    [SerializeField] private Transform m_EndPoint;
+    
     private ConstraintsHandler m_Handler;
-    private LineRenderer m_LineRenderer;
+    private List<Vector3> m_RopePositions;
+    
 
     private void Awake()
     {
-        m_LineRenderer = GetComponent<LineRenderer>();
-        m_LineRenderer.useWorldSpace = true;
         CreateRope();
+        m_RopePositions = new();
     }
 
     private void CreateRope()
     {
-
         List<Particle> l_Particles = new();
         List<IConstraint> l_Constraints = new();
+
         
         for (int i = 0; i < m_Segments + 1; i++)
         {
-            float l_Distance = Mathf.Min(m_Lenght, i * (m_Lenght / m_Segments));
+            float l_Distance = Mathf.Min(m_Length, i * (m_Length / m_Segments));
             Vector3 l_Position = transform.forward * l_Distance;
             Debug.Log(l_Position);
             Particle l_Particle = new Particle(transform.position + l_Position, 1f, m_Gravity);
@@ -46,7 +49,7 @@ public class Rope : MonoBehaviour
 
             if (i > 0)
             {
-                DistanceConstraint l_DistanceConstraint = new DistanceConstraint(l_Particles[i - 1], l_Particles[i], m_Lenght / m_Segments, m_Compliance);
+                DistanceConstraint l_DistanceConstraint = new DistanceConstraint(l_Particles[i - 1], l_Particles[i], m_Length / m_Segments, m_Compliance);
                 l_Constraints.Add(l_DistanceConstraint);
             }
         }
@@ -57,7 +60,7 @@ public class Rope : MonoBehaviour
             l_Constraints.Add(l_CollisionConstraint);
         }
 
-        if (m_FixedToOrigin)
+        if (m_FixedToStart)
         {
             l_Particles[0].SetMass(0f);
         }
@@ -70,24 +73,24 @@ public class Rope : MonoBehaviour
         m_Handler.UpdateConstraints(m_Iterations, Time.fixedDeltaTime);
     }
 
-    private void Update()
+    public Vector3[] GetRopePositions()
     {
-        UpdateRendering();
-    }
+        if (m_Handler == null || m_Handler.Particles == null)
+            return null;
 
-    private void UpdateRendering()
-    {
-        if (m_Handler == null || m_LineRenderer == null) 
-            return;
+        m_RopePositions.Clear();
 
-        Vector3[] l_Positions = new Vector3[m_Segments + 1];
-
-        for (int i = 0; i < m_Segments + 1; i++)
+        for (int i = 0; i < m_Handler.Particles.Count; i++)
         {
-            l_Positions[i] = m_Handler.Particles[i].Position;
+            m_RopePositions[i] = m_Handler.Particles[i].Position;
         }
 
-        m_LineRenderer.positionCount = m_Segments + 1;
-        m_LineRenderer.SetPositions(l_Positions);
+        return m_RopePositions.ToArray();
+    }
+
+
+    private void OnDrawGizmos()
+    {
+        
     }
 }

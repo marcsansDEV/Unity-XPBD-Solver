@@ -54,15 +54,5 @@ public class ConstraintsHandler
         {
             c.SolveVelocity();
         }
-
-
-        //foreach (var c in Constraints)
-        //{
-        //    if (c is DistanceConstraint)
-        //    {
-        //        var d = c as DistanceConstraint;
-        //        Debug.DrawLine(d.ParticleA.Position, d.ParticleB.Position);
-        //    }
-        //}
     }
 }
