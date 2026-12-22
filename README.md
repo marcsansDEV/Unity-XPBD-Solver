@@ -100,6 +100,10 @@ Assets/
 - M. Müller et al., *Position Based Dynamics*, 2007.
 - M. Macklin, M. Müller, N. Chentanez, *XPBD: Position-Based Simulation of Compliant Constrained Dynamics*, 2016.
 
+## About this repository
+
+I wrote the solver to learn XPBD, studying the theory with the help of AI assistants and rewriting reference code in my own way. I also used Claude to clean up the repository, fix the build, make the scene materials, write this documentation and record the clips.
+
 ## License
 
 MIT. See [`LICENSE`](LICENSE) for details.
