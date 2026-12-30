@@ -1,12 +1,17 @@
 using System;
 using UnityEngine;
 
+// A point with mass. Everything in the simulation (ropes, tetrahedrons...) is just particles
+// connected by constraints.
+// Mass 0 = static particle: gravity and constraints can't move it (inverse mass 0 means infinite mass).
 public class Particle
 {
     private Vector3 m_Position;
+    // Position at the start of the step. The velocity is rebuilt from it after solving.
     private Vector3 m_PreviousPosition;
     private Vector3 m_Velocity;
     private float m_Mass;
+    // Constraints work with 1 / mass, so we keep it ready.
     private float m_InverseMass;
     private Vector3 m_Gravity;
     private bool m_IsStatic;
@@ -28,6 +33,8 @@ public class Particle
         SetMass(mass);
     }
 
+    // First phase of a step: move freely with gravity and the current velocity, ignoring constraints.
+    // This gives a "predicted" position that the constraints will correct afterwards.
     public void Integrate(float dt)
     {
         m_PreviousPosition = m_Position;
@@ -48,12 +55,15 @@ public class Particle
         m_Position = m_PreviousPosition + m_Velocity * dt;
     }
 
-    // Also runs for static particles: a moving anchor has a real velocity (0 if it doesn't move).
+    // After solving: velocity = how much the particle really moved / dt.
+    // This keeps the velocity consistent with the corrected positions, which is what makes PBD so stable.
+    // It also runs for static particles: a moving anchor has a real velocity (0 if it doesn't move).
     public void UpdateVelocity(float dt)
     {
         m_Velocity = (m_Position - m_PreviousPosition) / dt;
     }
 
+    // Used by the constraints to apply their corrections.
     public void SetPosition(Vector3 position)
     {
         m_Position = position;
@@ -75,11 +85,13 @@ public class Particle
         }
     }
 
+    // Used by constraints that work on velocities (collisions).
     public void SetVelocity(Vector3 velocity)
     {
         m_Velocity = velocity;
     }
 
+    // Tells a static particle where to be on the next step (an anchor following a Transform).
     // Only has an effect on static particles. Applied on the next Integrate.
     public void SetKinematicTarget(Vector3 target)
     {

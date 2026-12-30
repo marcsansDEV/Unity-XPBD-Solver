@@ -1,27 +1,36 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+// How the rope is placed when it's created. It doesn't decide which ends are fixed.
 public enum RopeLayout
 {
-    // Rope creates from Start Point towards its forward, with the indicated Length
+    // Straight line from Start Point along its forward, with the given length.
     Straight,
 
-    // Rope creates hanging between Start Point and End Point, taking on account the indicated Length and bending towards gravity's direction.
+    // Hanging between Start Point and End Point, keeping the given length and sagging in the direction of gravity.
     BetweenPoints
 }
 
+// A rope made of particles connected by distance constraints, with a collision constraint per particle.
+// You set it up in the inspector, see a preview with gizmos in the editor, and it gets simulated in Play.
 public class RopeSimulator : MonoBehaviour
 {
+    // Margin so rounding errors don't mark a rope as "too short" when it's exactly as long as the distance.
     private const float k_LenghtTolerance = 0.001f;
+    // Steps of the bisection that finds how much the hanging rope sags. Each one halves the error.
     private const int k_BisectionIterations = 24;
+    // Number of straight pieces used to measure the hanging curve.
     private const int k_CurveSamples = 64;
+    // Total mass of the rope, split between its particles.
     private const float k_RopeMass = 10f;
 
 
     [Header("Configuration")]
     [SerializeField] private RopeLayout m_Layout = RopeLayout.Straight;
     [SerializeField] private float m_Length = 5f;
+    // Particles = segments + 1.
     [SerializeField] private int m_Segments = 5;
+    // A fixed end has mass 0 and follows its point in Play (the end only does it in BetweenPoints).
     [SerializeField] private bool m_FixedToStart = true;
     [SerializeField] private bool m_FixedToEnd = true;
 
@@ -30,7 +39,9 @@ public class RopeSimulator : MonoBehaviour
     [SerializeField] private LayerMask m_CollisionLayerMask;
 
     [Header("Simulation")]
+    // How stretchy the whole rope is (0 = it doesn't stretch).
     [SerializeField] private float m_Compliance = 0f;
+    // Solver iterations per step. More = stiffer and more accurate, but slower.
     [SerializeField] private int m_Iterations = 10;
     [SerializeField] private Vector3 m_Gravity = new(0f, -9.81f, 0);
 
@@ -41,6 +52,7 @@ public class RopeSimulator : MonoBehaviour
     [SerializeField] private int m_MaxStepsPerFrame = 8;
 
     [Header("References")]
+    // If Start Point is empty, the rope uses this GameObject. End Point is only used in BetweenPoints.
     [SerializeField] private Transform m_StartPoint;
     [SerializeField] private Transform m_EndPoint;
 
@@ -48,9 +60,11 @@ public class RopeSimulator : MonoBehaviour
     [SerializeField] private float m_GizmoParticleRadius = 0.05f;
     
     private ConstraintsHandler m_Handler;
+    // Reused buffers, so reading positions and drawing the preview don't allocate memory every frame.
     private Vector3[] m_RopePositions = new Vector3[0];
     private Vector3[] m_CurveSamples = new Vector3[k_CurveSamples + 1];
     private Vector3[] m_PreviewPositions;
+    // Real time that hasn't been simulated yet.
     private float m_TimeAccumulator;
 
     // Anchor positions used in the last simulated step. Each frame the anchors move from here
@@ -134,6 +148,7 @@ public class RopeSimulator : MonoBehaviour
         return m_PreviousEndTarget;
     }
 
+    // Builds the particles and constraints from the inspector settings.
     private void CreateRope()
     {
 
@@ -152,6 +167,8 @@ public class RopeSimulator : MonoBehaviour
         List<Particle> l_Particles = new();
 
         float l_RestDistance = m_Length / m_Segments;
+        // Mass and compliance are split so the rope behaves the same with 5 or 50 segments:
+        // the total mass doesn't change, and segments in a row add up their compliance (like springs in series).
         float l_ParticleMass = k_RopeMass / l_ParticleCount;
         float l_SegmentCompliance = m_Compliance / m_Segments;
 
@@ -167,12 +184,14 @@ public class RopeSimulator : MonoBehaviour
             }
         }
 
+        // One collision constraint per particle.
         foreach (Particle l_Particle in l_Particles)
         {
             CollisionConstraint l_CollisionConstraint = new CollisionConstraint(l_Particle, m_CollisionRadius, m_CollisionLayerMask);
             l_Constraints.Add(l_CollisionConstraint);
         }
 
+        // Fixed ends: mass 0, so only their Transform moves them.
         if (m_FixedToStart)
         {
             l_Particles[0].SetMass(0f);
@@ -191,6 +210,9 @@ public class RopeSimulator : MonoBehaviour
         m_PreviousEndTarget = l_Particles[l_Particles.Count - 1].Position;
     }
 
+    // Fills 'result' with the starting positions of the particles. It's used both to create the rope
+    // and to draw the editor preview, so what you see before Play is exactly what gets created.
+    // Returns false if the rope is too short to reach End Point.
     private bool ComputeInitialPositions(Vector3[] result)
     {
         bool l_UseBetweenPoints = m_Layout == RopeLayout.BetweenPoints && m_EndPoint != null;
@@ -205,6 +227,7 @@ public class RopeSimulator : MonoBehaviour
         return true;
     }
     
+    // Straight line from Start along its forward.
     private void ComputeStraightPositions(Vector3[] result)
     {
         Vector3 l_Start = GetStartPosition();
@@ -218,6 +241,11 @@ public class RopeSimulator : MonoBehaviour
         }
     }
 
+    // Hanging rope between Start and End, with exactly m_Length:
+    // 1. Find the direction it sags in: gravity, minus its part along the Start -> End line.
+    // 2. Use a parabola that sags 'sag' in the middle.
+    // 3. Find the sag with a bisection, so the curve is as long as the rope.
+    // 4. Place the particles at the same distance along the curve.
     private bool ComputeHangingPositions(Vector3[] result)
     {
         Vector3 l_Start = GetStartPosition();
@@ -226,14 +254,14 @@ public class RopeSimulator : MonoBehaviour
         Vector3 l_Chord = l_End - l_Start;
         float l_ChordLength = l_Chord.magnitude;
 
-        // Start and End are on the same spot: there isn't a line to use as reference. We create a straight rope.
+        // Start and End are in the same spot: there's no line between them, so we make a straight rope.
         if (l_ChordLength <= Mathf.Epsilon)
         {
             ComputeStraightPositions(result);
             return true;
         }
 
-        // Rope doesn't reach (or almost doesn't): we distribute it on a straight line between the points.
+        // The rope doesn't reach (or just reaches): straight line between the points. The simulation will stretch it if needed.
         if (m_Length <= l_ChordLength)
         {
             ComputeLinePositions(l_Start, l_End, result);
@@ -245,6 +273,7 @@ public class RopeSimulator : MonoBehaviour
         Vector3 l_ChordDir = l_Chord / l_ChordLength;
         Vector3 l_SagDir = GetSagDirection(l_ChordDir);
 
+        // No sag direction (no gravity, or Start and End aligned with it): straight line between the points.
         if (l_SagDir == Vector3.zero)
         {
             ComputeLinePositions(l_Start, l_End, result);
@@ -259,6 +288,7 @@ public class RopeSimulator : MonoBehaviour
         return true;
     }
     
+    // Evenly spaced points on the straight line from start to end.
     private void ComputeLinePositions(Vector3 start, Vector3 end, Vector3[] result)
     {
         for (int i = 0; i < result.Length; i++)
@@ -288,6 +318,7 @@ public class RopeSimulator : MonoBehaviour
         return transform.forward;
     }
 
+    // Saves the curve as a polyline, to measure it and walk along it.
     private void SampleCurve(Vector3 start, Vector3 end, Vector3 sagDir, float sag, Vector3[] samples)
     {
         for (int i = 0; i < samples.Length; i++)
@@ -297,6 +328,9 @@ public class RopeSimulator : MonoBehaviour
         }
     }
     
+    // Places the particles at the same distance along the curve.
+    // Spacing them evenly in t doesn't work: on a parabola, equal steps in t aren't equal lengths.
+    // It walks the polyline once, like a measuring tape, dropping a particle every 'spacing'.
     private void ResampleByArcLength(Vector3[] samples, Vector3[] result)
     {
         float l_TotalLength = 0f;
@@ -308,9 +342,11 @@ public class RopeSimulator : MonoBehaviour
 
         float l_SpacingAlongCurve = l_TotalLength / (result.Length - 1);
 
+        // The ends go exactly on Start and End.
         result[0] = samples[0];
         result[result.Length - 1] = samples[samples.Length - 1];
 
+        // Where we are on the polyline. They don't reset between particles: each target is further than the last one.
         int l_SampleIndex = 0;  
         float l_LengthAtSampleStart = 0f;
 
@@ -320,6 +356,7 @@ public class RopeSimulator : MonoBehaviour
 
             float l_SegmentLength = Vector3.Distance(samples[l_SampleIndex], samples[l_SampleIndex + 1]);
             
+            // Move forward until we reach the piece of the polyline that contains the target length.
             while (l_LengthAtSampleStart + l_SegmentLength < l_TargetLength && l_SampleIndex < samples.Length - 2)
             {
                 l_LengthAtSampleStart += l_SegmentLength;
@@ -327,6 +364,7 @@ public class RopeSimulator : MonoBehaviour
                 l_SegmentLength = Vector3.Distance(samples[l_SampleIndex], samples[l_SampleIndex + 1]);
             }
 
+            // Where the target falls inside that piece (0 = its start, 1 = its end).
             float l_LocalT = 0f;
 
             if (l_SegmentLength > Mathf.Epsilon)
@@ -338,12 +376,13 @@ public class RopeSimulator : MonoBehaviour
         }
     }
 
-    //Given the curve especifications and a progress (t) from 0 to 1, it returns the corresponding point.
+    // Point of the curve for a progress t from 0 (start) to 1 (end):
+    //   P(t) = start + (end - start) * t + sagDir * sag * 4t(1 - t)
     private Vector3 EvaluateCurve(Vector3 start, Vector3 end, Vector3 sagDir, float sag, float t)
     {
         Vector3 l_PointOnChord = start + (end - start) * t;
 
-        // 4t(1-t) equals 0 on the edges and 1 on the center.
+        // 4t(1 - t) is 0 at both ends and 1 in the middle, so the curve always starts and ends at the points.
 
         float l_SagFactor = 4f * t * (1f - t);
         float l_SagOnPointOnChord = sag * l_SagFactor;
@@ -351,6 +390,8 @@ public class RopeSimulator : MonoBehaviour
         return l_PointOnChord + sagDir * (l_SagOnPointOnChord);
     }
     
+    // Direction the rope hangs in: the part of gravity perpendicular to the Start -> End line.
+    // Returns zero if there isn't one.
     private Vector3 GetSagDirection(Vector3 chordDir)
     {
         if (m_Gravity.sqrMagnitude <= Mathf.Epsilon)
@@ -370,6 +411,8 @@ public class RopeSimulator : MonoBehaviour
         return l_Perpendicular.normalized;
     }
     
+    // Bisection: finds how much the curve has to sag so its length is m_Length.
+    // It works because the curve always gets longer as the sag grows. The answer is always between 0 and m_Length.
     private float FindSagForLenght(Vector3 start, Vector3 end, Vector3 sagDir)
     {
         float l_Low = 0f;
@@ -394,6 +437,7 @@ public class RopeSimulator : MonoBehaviour
         return (l_Low + l_High) / 2f;
     }
 
+    // Length of the curve, as the sum of k_CurveSamples straight pieces.
     private float CalculateCurveLenght(Vector3 start, Vector3 end, Vector3 sagDir, float sag)
     {
         float l_Length = 0f;
@@ -412,6 +456,7 @@ public class RopeSimulator : MonoBehaviour
         return l_Length;
     }
 
+    // Current positions of the particles, for rendering. Never returns null.
     public Vector3[] GetRopePositions()
     {
         if (m_Handler == null || m_Handler.Particles == null)
@@ -428,6 +473,8 @@ public class RopeSimulator : MonoBehaviour
         return m_RopePositions;
     }
 
+    // Only clamps values. The preview is drawn in OnDrawGizmos instead, because OnValidate isn't called
+    // when you move Start Point or End Point in the scene.
     private void OnValidate()
     {
         m_Length = Mathf.Max(0.01f, m_Length);
@@ -440,6 +487,7 @@ public class RopeSimulator : MonoBehaviour
         m_GizmoParticleRadius = Mathf.Max(0f, m_GizmoParticleRadius);
     }
 
+    // Before Play: preview of the rope that will be created. In Play: the real particles.
     private void OnDrawGizmos()
     {
         if (Application.isPlaying && m_Handler != null)
@@ -478,6 +526,7 @@ public class RopeSimulator : MonoBehaviour
         DrawRopeGizmos(l_Positions, Color.green);
     }
 
+    // Yellow = preview, red = the rope can't reach End Point, green = simulation, cyan cubes = fixed ends.
     private void DrawRopeGizmos(Vector3[] positions, Color color)
     {
         if (positions == null)

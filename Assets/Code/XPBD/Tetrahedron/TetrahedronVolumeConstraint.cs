@@ -1,6 +1,9 @@
 using System;
 using UnityEngine;
 
+// Keeps the volume of a tetrahedron (4 particles) at a rest value: C = V - restVolume.
+// V = 1/6 * (B - A) . ((C - A) x (D - A)). The volume is signed: if the tetrahedron turns
+// inside out it becomes negative, and the constraint pushes it back.
 [Serializable]
 public class TetrahedronVolumeConstraint : IConstraint
 {
@@ -54,6 +57,9 @@ public class TetrahedronVolumeConstraint : IConstraint
         Vector3 l_PosC = m_ParticleC.Position;
         Vector3 l_PosD = m_ParticleD.Position;
 
+        // Gradient of the volume for each particle. Each one points away from the opposite face,
+        // and its size is that face's area / 3: moving a vertex away from its opposite face changes the volume fastest.
+        // A's gradient is minus the sum of the others, because moving all 4 together doesn't change the volume.
         Vector3 l_GradientA = -(1f / 6f) * (
             Vector3.Cross(l_PosB - l_PosA, l_PosC - l_PosA) +
             Vector3.Cross(l_PosC - l_PosA, l_PosD - l_PosA) +
@@ -77,6 +83,7 @@ public class TetrahedronVolumeConstraint : IConstraint
         float l_WC = m_ParticleC.InverseMass;
         float l_WD = m_ParticleD.InverseMass;
 
+        // Denominator of the XPBD update: sum of w * |gradient|^2 for the 4 particles.
         float l_WeightedGradientSum =
             l_WA * l_GradientA.sqrMagnitude +
             l_WB * l_GradientB.sqrMagnitude +
@@ -89,6 +96,7 @@ public class TetrahedronVolumeConstraint : IConstraint
             dt
         );
 
+        // Correction of each particle: delta x = w * gradient * delta lambda.
         Vector3 l_DeltaPosA = l_WA * l_GradientA * l_DeltaLagrange;
         Vector3 l_DeltaPosB = l_WB * l_GradientB * l_DeltaLagrange;
         Vector3 l_DeltaPosC = l_WC * l_GradientC * l_DeltaLagrange;
@@ -102,8 +110,11 @@ public class TetrahedronVolumeConstraint : IConstraint
         m_LagrangeMultiplier += l_DeltaLagrange;
     }
 
+    // Volume constraints only work on positions.
     public void SolveVelocity() {}
 
+    // Same XPBD formula as the distance constraint, with this constraint's gradient sum:
+    //   delta lambda = (-C - alphaTilde * lambda) / (sum of w * |gradient|^2 + alphaTilde),   with alphaTilde = alpha / dt^2
     private float CalculateDeltaLagrange(float constraint, float weightedGradientSum, float dt)
     {
         float l_AdaptedCompliance = m_Compliance / (dt * dt);

@@ -1,5 +1,7 @@
 using UnityEngine;
 
+// Draws the rope with a LineRenderer. It only reads the positions from RopeSimulator,
+// so the simulation doesn't depend on how the rope is drawn.
 [RequireComponent(typeof(RopeSimulator))]
 [RequireComponent(typeof(LineRenderer))]
 public class RopeRenderer : MonoBehaviour
