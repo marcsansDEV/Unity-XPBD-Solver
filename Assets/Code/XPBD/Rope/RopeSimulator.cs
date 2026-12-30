@@ -53,6 +53,14 @@ public class RopeSimulator : MonoBehaviour
     private Vector3[] m_PreviewPositions;
     private float m_TimeAccumulator;
 
+    // Anchor positions used in the last simulated step. Each frame the anchors move from here
+    // to the current Transform position, spread over the steps of that frame.
+    private Vector3 m_PreviousStartTarget;
+    private Vector3 m_PreviousEndTarget;
+
+    // The end only follows End Point if it was created there (BetweenPoints). In Straight mode a fixed end stays where it was created.
+    private bool EndFollowsEndPoint => m_Layout == RopeLayout.BetweenPoints && m_EndPoint != null;
+
     private void Awake()
     {
         CreateRope();
@@ -63,21 +71,67 @@ public class RopeSimulator : MonoBehaviour
     {
         m_TimeAccumulator += Time.deltaTime;
 
-        int l_StepsThisFrame = 0;
+        // How many steps fit in the accumulated time this frame (capped by the safety limit).
+        int l_StepsToRun = Mathf.FloorToInt(m_TimeAccumulator / m_TimeStep);
+        l_StepsToRun = Mathf.Min(l_StepsToRun, m_MaxStepsPerFrame);
 
-        while (m_TimeAccumulator >= m_TimeStep && l_StepsThisFrame < m_MaxStepsPerFrame)
+        if (l_StepsToRun <= 0)
         {
+            return;
+        }
+
+        Vector3 l_CurrentStartTarget = GetStartPosition();
+        Vector3 l_CurrentEndTarget = GetEndAnchorPosition();
+
+        for (int i = 0; i < l_StepsToRun; i++)
+        {
+            // Progress of this step inside the frame: the last step reaches the current Transform position.
+            float l_Progress = (i + 1f) / l_StepsToRun;
+
+            UpdateAnchorTargets(l_CurrentStartTarget, l_CurrentEndTarget, l_Progress);
+
             m_Handler.UpdateConstraints(m_Iterations, m_TimeStep);
 
             m_TimeAccumulator -= m_TimeStep;
-            l_StepsThisFrame++;
         }
 
+        m_PreviousStartTarget = l_CurrentStartTarget;
+        m_PreviousEndTarget = l_CurrentEndTarget;
+
         // We hit the limit: drop the time we couldn't simulate so it doesn't pile up frame after frame.
-        if (l_StepsThisFrame >= m_MaxStepsPerFrame)
+        if (l_StepsToRun >= m_MaxStepsPerFrame)
         {
             m_TimeAccumulator = 0f;
         }
+    }
+
+    // Moves the fixed particles towards their Transforms. Without interpolation, an anchor would jump
+    // the whole frame's movement in the first step and stay still in the others, which looks jerky.
+    private void UpdateAnchorTargets(Vector3 currentStartTarget, Vector3 currentEndTarget, float progress)
+    {
+        List<Particle> l_Particles = m_Handler.Particles;
+
+        if (m_FixedToStart)
+        {
+            Vector3 l_StartTarget = Vector3.Lerp(m_PreviousStartTarget, currentStartTarget, progress);
+            l_Particles[0].SetKinematicTarget(l_StartTarget);
+        }
+
+        if (m_FixedToEnd && EndFollowsEndPoint)
+        {
+            Vector3 l_EndTarget = Vector3.Lerp(m_PreviousEndTarget, currentEndTarget, progress);
+            l_Particles[l_Particles.Count - 1].SetKinematicTarget(l_EndTarget);
+        }
+    }
+
+    private Vector3 GetEndAnchorPosition()
+    {
+        if (EndFollowsEndPoint)
+        {
+            return m_EndPoint.position;
+        }
+
+        return m_PreviousEndTarget;
     }
 
     private void CreateRope()
@@ -131,6 +185,10 @@ public class RopeSimulator : MonoBehaviour
 
         m_Handler = new ConstraintsHandler(l_Particles, l_Constraints);
         m_RopePositions = new Vector3[l_Particles.Count];
+
+        // The anchors start where their particles were created.
+        m_PreviousStartTarget = l_Particles[0].Position;
+        m_PreviousEndTarget = l_Particles[l_Particles.Count - 1].Position;
     }
 
     private bool ComputeInitialPositions(Vector3[] result)

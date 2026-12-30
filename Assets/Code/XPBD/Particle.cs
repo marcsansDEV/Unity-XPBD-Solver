@@ -10,6 +10,10 @@ public class Particle
     private float m_InverseMass;
     private Vector3 m_Gravity;
     private bool m_IsStatic;
+
+    // Kinematic target: where something outside the simulation wants this static particle to be.
+    private Vector3 m_KinematicTarget;
+    private bool m_HasKinematicTarget;
     
     public Vector3 Position => m_Position;
     public Vector3 PreviousPosition=> m_PreviousPosition;
@@ -28,16 +32,25 @@ public class Particle
     {
         m_PreviousPosition = m_Position;
 
-        if (m_IsStatic) return;
+        if (m_IsStatic)
+        {
+            // Static particles ignore gravity and constraints. If they have a target, they jump to it
+            // here, at the start of the step, so the constraints of this same step already see it.
+            if (m_HasKinematicTarget)
+            {
+                m_Position = m_KinematicTarget;
+            }
+
+            return;
+        }
 
         m_Velocity = m_Velocity + m_Gravity * dt;
         m_Position = m_PreviousPosition + m_Velocity * dt;
     }
 
+    // Also runs for static particles: a moving anchor has a real velocity (0 if it doesn't move).
     public void UpdateVelocity(float dt)
     {
-        if (m_IsStatic) return;
-
         m_Velocity = (m_Position - m_PreviousPosition) / dt;
     }
 
@@ -65,5 +78,12 @@ public class Particle
     public void SetVelocity(Vector3 velocity)
     {
         m_Velocity = velocity;
+    }
+
+    // Only has an effect on static particles. Applied on the next Integrate.
+    public void SetKinematicTarget(Vector3 target)
+    {
+        m_KinematicTarget = target;
+        m_HasKinematicTarget = true;
     }
 }
