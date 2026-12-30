@@ -15,6 +15,7 @@ public class RopeSimulator : MonoBehaviour
     private const float k_LenghtTolerance = 0.001f;
     private const int k_BisectionIterations = 24;
     private const int k_CurveSamples = 64;
+    private const float k_RopeMass = 10f;
 
 
     [Header("Configuration")]
@@ -72,15 +73,17 @@ public class RopeSimulator : MonoBehaviour
         List<Particle> l_Particles = new();
 
         float l_RestDistance = m_Length / m_Segments;
+        float l_ParticleMass = k_RopeMass / l_ParticleCount;
+        float l_SegmentCompliance = m_Compliance / m_Segments;
 
         for (int i = 0; i < l_ParticleCount; i++)
         {
-            Particle l_Particle = new Particle(l_InitialPositions[i], 1f, m_Gravity);
+            Particle l_Particle = new Particle(l_InitialPositions[i], l_ParticleMass, m_Gravity);
             l_Particles.Add(l_Particle);
 
             if (i > 0)
             {
-                DistanceConstraint l_DistanceConstraint = new DistanceConstraint(l_Particles[i - 1], l_Particles[i], l_RestDistance, m_Compliance);
+                DistanceConstraint l_DistanceConstraint = new DistanceConstraint(l_Particles[i - 1], l_Particles[i], l_RestDistance, l_SegmentCompliance);
                 l_Constraints.Add(l_DistanceConstraint);
             }
         }
