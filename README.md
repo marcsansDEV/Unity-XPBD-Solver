@@ -20,7 +20,7 @@ So I decided to go step by step and start with something simpler. The sphere is 
 
 Everything is made of particles and constraints. A particle has a position, a velocity and an inverse mass. A constraint is a rule that some particles have to respect, like staying at a certain distance.
 
-Every `FixedUpdate`, `ConstraintsHandler` runs one step:
+The rope runs with its own fixed time step (120 steps per second by default), independent from `FixedUpdate`. In every step, `ConstraintsHandler` does this:
 
 1. **Predict.** Each particle applies gravity and moves to where its velocity takes it.
 2. **Prepare.** Each constraint resets its Lagrange multiplier. Collision constraints look for contacts here.
@@ -48,8 +48,8 @@ From the Inspector you can set:
 
 - **Layout.** `Straight` goes from the start point towards its forward. `BetweenPoints` hangs between the start and end points, keeping the length you chose.
 - **Length and segments.**
-- **Fixed ends.** Each end can be fixed or free.
-- **Compliance, iterations and gravity.**
+- **Fixed ends.** Each end can be fixed or free. In Play, a fixed end follows its Transform, so you can attach the rope to something that moves.
+- **Compliance, iterations, gravity and time step.** Compliance describes the whole rope: it is split between the segments, and the total mass between the particles, so changing the number of segments does not change how stretchy the rope is.
 - **Collision radius and layers.**
 
 The initial shape is previewed in the Scene view before pressing Play. It turns red if the rope is too short to reach the end point.
@@ -74,14 +74,14 @@ If the rope looks too stretchy with compliance 0, raise the iterations. The clip
 ## Known limitations
 
 - There is no friction, so the rope slides off everything.
-- There are no substeps yet. Long ropes need many iterations to look rigid.
+- Long ropes need many iterations to look rigid.
 - The rope does not collide with itself.
-- Fixed ends do not follow their Transform during Play.
+- In the `Straight` layout only the start follows its Transform. A fixed end stays where it was created.
 - `TetrahedronShape` is an early test. Its default rest volume does not match its edge length, so its constraints fight each other.
 
 ## What is next
 
-Substeps, a real mesh for the rope instead of the `LineRenderer`, and then more complex bodies.
+A real mesh for the rope instead of the `LineRenderer`, and then more complex bodies.
 
 ## Project structure
 
