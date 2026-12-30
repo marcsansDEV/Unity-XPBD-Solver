@@ -539,17 +539,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Rope
   m_Layout: 1
-  m_Length: 11.57
-  m_Segments: 100
+  m_Length: 10
+  m_Segments: 50
   m_FixedToStart: 1
   m_FixedToEnd: 1
   m_CollisionRadius: 0.01
   m_CollisionLayerMask:
     serializedVersion: 2
     m_Bits: 1
-  m_Compliance: 0
+  m_Compliance: 0.01
   m_Iterations: 10
   m_Gravity: {x: 0, y: -9.81, z: 0}
+  m_TimeStep: 0.004166667
+  m_MaxStepsPerFrame: 8
   m_StartPoint: {fileID: 2118829982}
   m_EndPoint: {fileID: 1412354642}
   m_GizmoParticleRadius: 0.05

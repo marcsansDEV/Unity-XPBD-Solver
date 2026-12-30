@@ -34,6 +34,12 @@ public class RopeSimulator : MonoBehaviour
     [SerializeField] private int m_Iterations = 10;
     [SerializeField] private Vector3 m_Gravity = new(0f, -9.81f, 0);
 
+    [Header("Time Step")]
+    // Simulation time advanced by each solver step, in seconds (1/120 = 120 steps per second).
+    [SerializeField] private float m_TimeStep = 1f / 120f;
+    // Safety limit: if a frame takes too long, we stop catching up instead of freezing the game.
+    [SerializeField] private int m_MaxStepsPerFrame = 8;
+
     [Header("References")]
     [SerializeField] private Transform m_StartPoint;
     [SerializeField] private Transform m_EndPoint;
@@ -45,14 +51,33 @@ public class RopeSimulator : MonoBehaviour
     private Vector3[] m_RopePositions = new Vector3[0];
     private Vector3[] m_CurveSamples = new Vector3[k_CurveSamples + 1];
     private Vector3[] m_PreviewPositions;
+    private float m_TimeAccumulator;
 
     private void Awake()
     {
         CreateRope();
     }
-    private void FixedUpdate()
+    // The simulation runs with its own fixed time step, independent from Unity's fixedDeltaTime.
+    // Every frame we add the real elapsed time and run as many steps of m_TimeStep as fit in it.
+    private void Update()
     {
-        m_Handler.UpdateConstraints(m_Iterations, Time.fixedDeltaTime);
+        m_TimeAccumulator += Time.deltaTime;
+
+        int l_StepsThisFrame = 0;
+
+        while (m_TimeAccumulator >= m_TimeStep && l_StepsThisFrame < m_MaxStepsPerFrame)
+        {
+            m_Handler.UpdateConstraints(m_Iterations, m_TimeStep);
+
+            m_TimeAccumulator -= m_TimeStep;
+            l_StepsThisFrame++;
+        }
+
+        // We hit the limit: drop the time we couldn't simulate so it doesn't pile up frame after frame.
+        if (l_StepsThisFrame >= m_MaxStepsPerFrame)
+        {
+            m_TimeAccumulator = 0f;
+        }
     }
 
     private void CreateRope()
@@ -350,6 +375,8 @@ public class RopeSimulator : MonoBehaviour
         m_Length = Mathf.Max(0.01f, m_Length);
         m_Segments = Mathf.Max(1, m_Segments);
         m_Iterations = Mathf.Max(1, m_Iterations);
+        m_TimeStep = Mathf.Max(0.0001f, m_TimeStep);
+        m_MaxStepsPerFrame = Mathf.Max(1, m_MaxStepsPerFrame);
         m_CollisionRadius = Mathf.Max(0f, m_CollisionRadius);
         m_Compliance = Mathf.Max(0f, m_Compliance);
         m_GizmoParticleRadius = Mathf.Max(0f, m_GizmoParticleRadius);

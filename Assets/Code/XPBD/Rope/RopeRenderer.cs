@@ -15,7 +15,8 @@ public class RopeRenderer : MonoBehaviour
         m_LineRenderer.useWorldSpace = true;
     }
     
-    void Update()
+    // LateUpdate runs after every Update, so the simulator has already stepped this frame.
+    private void LateUpdate()
     {
         if (m_RopeSimulator == null || m_LineRenderer == null)
             return;
